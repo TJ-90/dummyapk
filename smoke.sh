@@ -3,11 +3,16 @@ set -euo pipefail
 
 image=$1
 expected_page_size=$2
-echo no | avdmanager create avd -n "smoke-$expected_page_size" -k "$image"
-"$ANDROID_HOME/emulator/emulator" -avd "smoke-$expected_page_size" -no-window -no-audio \
+export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+name="smoke-$expected_page_size"
+avdmanager create avd -n "$name" -k "$image" -d pixel
+emulator="$ANDROID_HOME/emulator/emulator"
+"$emulator" -list-avds | grep -Fx "$name"
+"$emulator" -avd "$name" -no-window -no-audio \
   -no-snapshot -no-boot-anim -gpu software -no-metrics -accel on &
 emulator_pid=$!
-trap 'adb emu kill || true; wait "$emulator_pid" || true' EXIT
+trap 'adb emu kill || kill "$emulator_pid" || true; wait "$emulator_pid" || true' EXIT
 for attempt in {1..120}; do
   if ! kill -0 "$emulator_pid" 2>/dev/null; then
     echo "Emulator exited before boot"
