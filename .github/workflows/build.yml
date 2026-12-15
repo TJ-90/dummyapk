@@ -38,4 +38,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: g8-patched-apk
-          path: g8-patched-unsigned-aligned-signed.apk
+          path: g8-patched-aligned-debugSigned.apk
