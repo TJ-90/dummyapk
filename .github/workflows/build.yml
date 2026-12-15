@@ -13,11 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -32,6 +32,8 @@ jobs:
           e1299fd6fcf4da527dd53735b56127e8ea922a321128123b9c32d619bba1d835  signer.jar
           SUMS
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       - name: Assemble code and preserve original resources
         run: |
@@ -61,10 +63,13 @@ jobs:
           trap 'adb emu kill || true' EXIT
           adb wait-for-device
           until [[ "$(adb shell getprop sys.boot_completed)" == 1 ]]; do sleep 2; done
-          test "$(adb shell getconf PAGE_SIZE)" = 16384
+          page_size=$(adb shell getconf PAGE_SIZE)
+          echo "Android page size $page_size"
+          test "$page_size" = 16384
           adb shell input keyevent 82
           adb install g8-test.apk
           for pass in fresh reinstall; do
+            echo "Checking $pass"
             if [[ "$pass" == reinstall ]]; then adb install -r g8-test.apk; fi
             adb shell am start -W -S -n com.a4a.g8invoicing/.MainActivity
             sleep 8
