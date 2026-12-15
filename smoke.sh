@@ -22,7 +22,8 @@ for attempt in {1..120}; do
   sleep 2
 done
 test "$(adb shell getprop sys.boot_completed)" = 1
-page_size=$(adb shell getconf PAGE_SIZE)
+page_size=$(adb shell getconf PAGE_SIZE 2>/dev/null ||
+  adb shell cat /proc/self/smaps | awk '/^KernelPageSize:/ && !seen++ {print $2 * 1024}')
 echo "Android page size $page_size"
 test "$page_size" = "$expected_page_size"
 adb shell input keyevent 82
