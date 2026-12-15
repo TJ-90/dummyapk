@@ -51,31 +51,22 @@ jobs:
           python3 package_apk.py --verify g8.apk apktool/build/apk/classes.dex g8-test.apk
           sha256sum g8-test.apk | tee g8-test.apk.sha256
 
-      - name: Test install and launch on 16 KB Android
-        timeout-minutes: 12
+      - name: Prepare Android emulators
+        timeout-minutes: 8
         run: |
-          image='system-images;android-35;google_apis_ps16k;x86_64'
-          sdkmanager "emulator" "$image"
-          echo no | avdmanager create avd -n smoke -k "$image"
+          sdkmanager "emulator" "system-images;android-26;default;x86_64" "system-images;android-35;google_apis_ps16k;x86_64"
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect &
-          trap 'adb emu kill || true' EXIT
-          adb wait-for-device
-          until [[ "$(adb shell getprop sys.boot_completed)" == 1 ]]; do sleep 2; done
-          page_size=$(adb shell getconf PAGE_SIZE)
-          echo "Android page size $page_size"
-          test "$page_size" = 16384
-          adb shell input keyevent 82
-          adb install g8-test.apk
-          for pass in fresh reinstall; do
-            echo "Checking $pass"
-            if [[ "$pass" == reinstall ]]; then adb install -r g8-test.apk; fi
-            adb shell am start -W -S -n com.a4a.g8invoicing/.MainActivity
-            sleep 8
-            adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity).*com\.a4a\.g8invoicing/\.MainActivity'
-            adb shell pidof com.a4a.g8invoicing
-          done
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          adb start-server
+
+      - name: Test install and launch on Android 8 with 4 KB pages
+        timeout-minutes: 6
+        run: bash smoke.sh 'system-images;android-26;default;x86_64' 4096
+
+      - name: Test install and launch on Android 15 with 16 KB pages
+        timeout-minutes: 6
+        run: bash smoke.sh 'system-images;android-35;google_apis_ps16k;x86_64' 16384
 
       - uses: actions/upload-artifact@v4
         with:
